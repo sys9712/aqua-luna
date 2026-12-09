@@ -33,6 +33,7 @@ struct ActiveRecording {
     bitrate_kbps: u32,
     capture_x: i32,
     capture_y: i32,
+    display_idx: usize,
     mic_enabled: bool,
     system_audio_enabled: bool,
     active_elapsed_ms: u64,
@@ -80,11 +81,18 @@ impl RecorderEngine {
             return Some(PathBuf::from(bin_name));
         }
 
-        // 3. macOS 常見 Homebrew 安裝路徑回退
+        // 3. macOS 常見 Homebrew / MacPorts / 使用者安裝路徑回退（Finder 啟動的 .app 不含 Homebrew PATH）
         #[cfg(target_os = "macos")]
         {
-            for candidate in ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"] {
-                let p = PathBuf::from(candidate);
+            let mut candidates: Vec<PathBuf> = vec![
+                PathBuf::from("/opt/homebrew/bin/ffmpeg"),
+                PathBuf::from("/usr/local/bin/ffmpeg"),
+                PathBuf::from("/opt/local/bin/ffmpeg"),
+            ];
+            if let Some(home) = dirs::home_dir() {
+                candidates.push(home.join(".local/bin/ffmpeg"));
+            }
+            for p in candidates {
                 if p.exists() {
                     return Some(p);
                 }
@@ -148,14 +156,23 @@ impl RecorderEngine {
             _ => settings.custom_bitrate_mbps.clamp(2, 50) * 1_000,
         };
 
+        let display_idx = settings
+            .selected_source_id
+            .strip_prefix("screen:")
+            .and_then(|s| s.parse::<usize>().ok())
+            .unwrap_or(0);
+
         let first_seg = temp_dir.join("seg_000.mkv");
+        let log_path = temp_dir.join("ffmpeg.log");
         let (child, fallback_notice) = spawn_segment_ffmpeg(
             &ffmpeg_bin,
             &first_seg,
+            &log_path,
             cap_x,
             cap_y,
             cap_w,
             cap_h,
+            display_idx,
             settings.fps,
             bitrate_kbps,
             &settings.resolution,
@@ -175,6 +192,7 @@ impl RecorderEngine {
             bitrate_kbps,
             capture_x: cap_x,
             capture_y: cap_y,
+            display_idx,
             mic_enabled: settings.mic_enabled,
             system_audio_enabled: settings.system_audio_enabled,
             active_elapsed_ms: 0,
@@ -210,13 +228,16 @@ impl RecorderEngine {
             // 繼續錄影：開啟下一段錄影檔案
             let next_idx = active.segments.len();
             let next_seg = active.temp_dir.join(format!("seg_{next_idx:03}.mkv"));
+            let log_path = active.temp_dir.join(format!("ffmpeg_{next_idx:03}.log"));
             let (child, _) = spawn_segment_ffmpeg(
                 &ffmpeg_bin,
                 &next_seg,
+                &log_path,
                 active.capture_x,
                 active.capture_y,
                 active.width,
                 active.height,
+                active.display_idx,
                 active.fps,
                 active.bitrate_kbps,
                 &settings.resolution,
@@ -301,15 +322,86 @@ impl RecorderEngine {
     }
 }
 
+/// macOS 動態查詢 AVFoundation 螢幕與音訊裝置索引（避免寫死 1:0 導致抓不到螢幕）
+#[cfg(target_os = "macos")]
+fn resolve_macos_avfoundation_devices(ffmpeg_bin: &Path, display_idx: usize) -> (String, Option<String>) {
+    let output = Command::new(ffmpeg_bin)
+        .args(["-f", "avfoundation", "-list_devices", "true", "-i", ""])
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .output();
+
+    let Ok(out) = output else {
+        return ("1".to_string(), Some("0".to_string()));
+    };
+    let text = String::from_utf8_lossy(&out.stderr);
+    let target_screen = format!("Capture screen {display_idx}");
+
+    let mut in_video = false;
+    let mut in_audio = false;
+    let mut matched_screen: Option<String> = None;
+    let mut first_screen: Option<String> = None;
+    let mut first_audio: Option<String> = None;
+
+    for line in text.lines() {
+        if line.contains("AVFoundation video devices:") {
+            in_video = true;
+            in_audio = false;
+            continue;
+        }
+        if line.contains("AVFoundation audio devices:") {
+            in_video = false;
+            in_audio = true;
+            continue;
+        }
+        if let Some((idx, name)) = parse_avfoundation_device_line(line) {
+            if in_video {
+                if name.contains(&target_screen) {
+                    matched_screen = Some(idx.to_string());
+                } else if first_screen.is_none() && name.contains("Capture screen") {
+                    first_screen = Some(idx.to_string());
+                }
+            } else if in_audio && first_audio.is_none() {
+                first_audio = Some(idx.to_string());
+            }
+        }
+    }
+
+    let video_idx = matched_screen
+        .or(first_screen)
+        .unwrap_or_else(|| "1".to_string());
+    (video_idx, first_audio)
+}
+
+#[cfg(target_os = "macos")]
+fn parse_avfoundation_device_line(line: &str) -> Option<(&str, &str)> {
+    // 範例：[AVFoundation indev @ 0x...] [2] Capture screen 0
+    let mut rest = line;
+    let mut last_bracket: Option<(&str, &str)> = None;
+    while let Some(open) = rest.find('[') {
+        let after_open = &rest[open + 1..];
+        let close = after_open.find(']')?;
+        let inside = &after_open[..close];
+        let tail = after_open[close + 1..].trim();
+        if !inside.is_empty() && inside.chars().all(|c| c.is_ascii_digit()) {
+            last_bracket = Some((inside, tail));
+        }
+        rest = &after_open[close + 1..];
+    }
+    last_bracket
+}
+
 /// 啟動單一分段 FFmpeg 擷取行程（依作業系統組合最佳擷取參數）
 #[allow(clippy::too_many_arguments)]
 fn spawn_segment_ffmpeg(
     ffmpeg_bin: &Path,
     out_path: &Path,
+    log_path: &Path,
     x: i32,
     y: i32,
     w: u32,
     h: u32,
+    display_idx: usize,
     fps: u32,
     bitrate_kbps: u32,
     resolution: &str,
@@ -324,10 +416,12 @@ fn spawn_segment_ffmpeg(
         if let Ok(mut child) = build_os_ffmpeg_cmd(
             ffmpeg_bin,
             out_path,
+            log_path,
             x,
             y,
             w,
             h,
+            display_idx,
             fps,
             bitrate_kbps,
             &scale_filter,
@@ -335,20 +429,22 @@ fn spawn_segment_ffmpeg(
         )
         .spawn()
         {
-            std::thread::sleep(Duration::from_millis(250));
+            std::thread::sleep(Duration::from_millis(350));
             if child.try_wait().ok().flatten().is_none() {
                 return Ok((child, None));
             }
         }
     }
 
-    let child = build_os_ffmpeg_cmd(
+    let mut child = build_os_ffmpeg_cmd(
         ffmpeg_bin,
         out_path,
+        log_path,
         x,
         y,
         w,
         h,
+        display_idx,
         fps,
         bitrate_kbps,
         &scale_filter,
@@ -356,6 +452,31 @@ fn spawn_segment_ffmpeg(
     )
     .spawn()
     .map_err(|e| format!("無法啟動 FFmpeg 錄影行程：{e}"))?;
+
+    // 檢查純影像模式是否立即異常結束，若是則回傳具體錯誤訊息
+    std::thread::sleep(Duration::from_millis(350));
+    if let Ok(Some(status)) = child.try_wait() {
+        let stderr_tail = fs::read_to_string(log_path)
+            .ok()
+            .and_then(|s| {
+                s.lines()
+                    .rev()
+                    .find(|l| !l.trim().is_empty())
+                    .map(|l| l.trim().to_string())
+            })
+            .unwrap_or_else(|| format!("exit code {:?}", status.code()));
+
+        #[cfg(target_os = "macos")]
+        {
+            return Err(format!(
+                "FFmpeg 螢幕擷取啟動失敗（請確認「系統設定 → 隱私權與安全性 → 螢幕錄製」已允許 Aqua-Luna）：{stderr_tail}"
+            ));
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            return Err(format!("FFmpeg 錄影啟動失敗：{stderr_tail}"));
+        }
+    }
 
     let notice = if want_audio {
         Some("音訊擷取裝置暫不可用，已自動降級為純畫面錄製".to_string())
@@ -370,21 +491,27 @@ fn spawn_segment_ffmpeg(
 fn build_os_ffmpeg_cmd(
     ffmpeg_bin: &Path,
     out_path: &Path,
+    log_path: &Path,
     x: i32,
     y: i32,
     w: u32,
     h: u32,
+    display_idx: usize,
     fps: u32,
     bitrate_kbps: u32,
     scale_filter: &str,
     with_audio: bool,
 ) -> Command {
     let mut cmd = Command::new(ffmpeg_bin);
+    let stderr_stdio = fs::File::create(log_path)
+        .map(Stdio::from)
+        .unwrap_or_else(|_| Stdio::null());
+
     cmd.stdin(Stdio::piped())
         .stdout(Stdio::null())
-        .stderr(Stdio::null());
+        .stderr(stderr_stdio);
 
-    cmd.args(["-y"]);
+    cmd.args(["-y", "-loglevel", "error"]);
 
     #[cfg(target_os = "linux")]
     {
@@ -402,6 +529,7 @@ fn build_os_ffmpeg_cmd(
         if with_audio {
             cmd.args(["-f", "pulse", "-i", "default"]);
         }
+        let _ = display_idx;
     }
 
     #[cfg(target_os = "windows")]
@@ -420,12 +548,21 @@ fn build_os_ffmpeg_cmd(
             "-i",
             "desktop",
         ]);
-        let _ = with_audio;
+        let _ = (with_audio, display_idx);
     }
 
     #[cfg(target_os = "macos")]
     {
-        let input_spec = if with_audio { "1:0" } else { "1:none" };
+        let (video_idx, audio_idx) = resolve_macos_avfoundation_devices(ffmpeg_bin, display_idx);
+        let input_spec = if with_audio {
+            if let Some(a_idx) = audio_idx {
+                format!("{video_idx}:{a_idx}")
+            } else {
+                format!("{video_idx}:none")
+            }
+        } else {
+            format!("{video_idx}:none")
+        };
         cmd.args([
             "-f",
             "avfoundation",
@@ -434,7 +571,7 @@ fn build_os_ffmpeg_cmd(
             "-capture_cursor",
             "1",
             "-i",
-            input_spec,
+            &input_spec,
         ]);
         let _ = (x, y, w, h);
     }

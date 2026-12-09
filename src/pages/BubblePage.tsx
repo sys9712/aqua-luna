@@ -60,16 +60,32 @@ export const BubblePage: React.FC = () => {
     const startCamera = async () => {
       try {
         setCameraError(null);
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            deviceId: settings.cameraDeviceId
-              ? { exact: settings.cameraDeviceId }
-              : undefined,
-            width: { ideal: 720 },
-            height: { ideal: 720 },
-          },
-          audio: false,
-        });
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              deviceId: settings.cameraDeviceId
+                ? { exact: settings.cameraDeviceId }
+                : undefined,
+              width: { ideal: 720 },
+              height: { ideal: 720 },
+            },
+            audio: false,
+          });
+        } catch (err) {
+          // 若指定 deviceId 在 macOS WKWebView 重啟後失效，自動回退至系統預設攝影機
+          if (settings.cameraDeviceId) {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: {
+                width: { ideal: 720 },
+                height: { ideal: 720 },
+              },
+              audio: false,
+            });
+          } else {
+            throw err;
+          }
+        }
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
           return;
@@ -79,9 +95,14 @@ export const BubblePage: React.FC = () => {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => undefined);
         }
-      } catch {
+      } catch (err) {
         if (!cancelled) {
-          setCameraError('未偵測到攝影機');
+          const name = err instanceof DOMException ? err.name : '';
+          setCameraError(
+            name === 'NotAllowedError' || name === 'PermissionDeniedError'
+              ? '請允許攝影機權限'
+              : '未偵測到攝影機'
+          );
         }
       }
     };

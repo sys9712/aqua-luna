@@ -79,12 +79,28 @@ export const StudioPage: React.FC = () => {
     }
   }, []);
 
-  /** 掃描攝影機與麥克風裝置 */
+  /** 掃描攝影機與麥克風裝置（macOS WKWebView 需先取得一次媒體權限才能列舉完整裝置） */
   const refreshMediaDevices = useCallback(async () => {
     try {
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      setCameras(devices.filter((d) => d.kind === 'videoinput'));
-      setMics(devices.filter((d) => d.kind === 'audioinput'));
+      if (!navigator.mediaDevices?.enumerateDevices) return;
+      let devices = await navigator.mediaDevices.enumerateDevices();
+      const hasLabeledCamera = devices.some(
+        (d) => d.kind === 'videoinput' && d.deviceId && d.label
+      );
+      if (!hasLabeledCamera && navigator.mediaDevices.getUserMedia) {
+        try {
+          const probe = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false,
+          });
+          probe.getTracks().forEach((t) => t.stop());
+          devices = await navigator.mediaDevices.enumerateDevices();
+        } catch {
+          // 使用者尚未授權或無攝影機時維持現有列舉結果
+        }
+      }
+      setCameras(devices.filter((d) => d.kind === 'videoinput' && d.deviceId));
+      setMics(devices.filter((d) => d.kind === 'audioinput' && d.deviceId));
     } catch {
       // 略過裝置列舉失敗
     }
