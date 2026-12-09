@@ -25,14 +25,18 @@ linux:
   artifactName: aqua-luna-linux-${arch}.${ext}
 win:
   target:
-    - target: nsis
+    - target: portable
       arch:
         - x64
-    - target: portable
+    - target: nsis
       arch:
         - x64
   icon: build/icon.png
   artifactName: aqua-luna-windows-${arch}.${ext}
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  artifactName: aqua-luna-windows-${arch}-setup.${ext}
 mac:
   target:
     - target: dmg

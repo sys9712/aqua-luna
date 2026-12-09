@@ -38,9 +38,15 @@ npm run test:ffmpeg
 
 # 跨平台打包（輸出於 release/，檔名皆遵循 <程式名>-<平台名>-<CPU架構> 規範）
 npm run pack:linux   # -> release/aqua-luna-linux-x86_64.AppImage
-npm run pack:win     # -> release/aqua-luna-windows-x64.exe
+npm run pack:win     # -> release/aqua-luna-windows-x64.exe & aqua-luna-windows-x64-setup.exe
 npm run pack:mac     # -> release/aqua-luna-macos-arm64.dmg / x64.dmg
 ```
+
+## GitHub Actions 雲端自動編譯
+
+本專案已內建 `.github/workflows/build-release.yml`：
+- **推送至 `main` 或於 Actions 頁手動觸發**：自動編譯 Linux / Windows / macOS 三平台執行檔，並上傳至 Actions Artifacts 供下載。
+- **建立正式 Release**：推送標籤（例如 `git tag v1.0.0 && git push origin v1.0.0`）即自動建立 GitHub Release 並掛載所有平台檔案。
 
 ## 完整文件與交接手冊
 
