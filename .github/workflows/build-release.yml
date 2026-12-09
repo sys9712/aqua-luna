@@ -1,10 +1,6 @@
 # 水月留影 · Aqua-Luna 跨平台自動編譯與發佈工作流
-#
-# 觸發條件：
-# 1. 推送至 main 分支：自動執行型別檢查與三平台（Linux / Windows / macOS）編譯打包，產出上傳至 Actions Artifacts。
-# 2. 推送版本標籤（v*，例如 v1.0.0）：除編譯三平台外，自動建立 GitHub Release 並附加所有平台執行檔。
-# 3. workflow_dispatch：可隨時於 GitHub Actions 頁面手動一鍵觸發編譯。
 name: Build & Release (Aqua-Luna)
+
 on:
   push:
     branches:
@@ -12,8 +8,10 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+
 permissions:
   contents: write
+
 jobs:
   build:
     name: Build ${{ matrix.platform }}
@@ -37,9 +35,60 @@ jobs:
             pack_cmd: npm run pack:mac
             run_ffmpeg_test: false
             artifact_glob: release/aqua-luna-macos-*.dmg
+
     steps:
       - name: 簽出程式碼
         uses: actions/checkout@v4
+
       - name: 安裝 Node.js 22 LTS
         uses: actions/setup-node@v4
         with:
+          node-version: 22
+
+      - name: 安裝相依套件
+        run: npm install
+
+      - name: TypeScript 前後端型別檢查
+        run: npm run typecheck
+
+      - name: 執行 FFmpeg MP4 轉檔自動化驗證（Linux）
+        if: matrix.run_ffmpeg_test
+        run: npm run test:ffmpeg
+
+      - name: 編譯並打包 ${{ matrix.platform }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: ${{ matrix.pack_cmd }}
+
+      - name: 列出打包產出檔案
+        shell: bash
+        run: ls -lh release/
+
+      - name: 上傳編譯產出至 Actions Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: aqua-luna-${{ matrix.platform }}
+          path: ${{ matrix.artifact_glob }}
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: 下載三平台編譯產出
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+
+      - name: 檢查待發佈檔案
+        run: ls -lh release-artifacts/
+
+      - name: 建立 GitHub Release 並附加執行檔
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-artifacts/*
