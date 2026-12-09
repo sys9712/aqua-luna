@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "水月留影 Aqua-Luna",
+  "productName": "Aqua-Luna",
   "version": "1.0.0",
   "identifier": "com.aqualuna.recorder",
   "build": {
@@ -40,7 +40,7 @@
       "icons/icon.ico"
     ],
     "category": "Video",
-    "shortDescription": "水月留影 · Aqua-Luna 跨平台螢幕＋圓形鏡頭錄影器",
-    "longDescription": "基於 Rust + Tauri v2 打造的極致輕量跨平台本機螢幕與圓形鏡頭泡泡錄影器，支援拖曳泡泡、S/M/L 縮放、4 套科技感 HUD 皮膚、倒數計時與停止直接輸出桌面 MP4。"
+    "shortDescription": "Aqua-Luna cross-platform screen and circular camera recorder",
+    "longDescription": "Lightweight Rust + Tauri v2 screen and circular camera bubble recorder with HUD skins, countdown timer, and instant desktop MP4 export."
   }
 }
