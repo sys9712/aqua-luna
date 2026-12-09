@@ -1,5 +1,5 @@
-# 水月留影 · Aqua-Luna 跨平台自動編譯與發佈工作流
-name: Build & Release (Aqua-Luna)
+# 水月留影 · Aqua-Luna (v1.0.0) Rust + Tauri v2 三平台自動編譯與發佈
+name: Build & Release (Aqua-Luna Tauri v2)
 
 on:
   push:
@@ -22,19 +22,16 @@ jobs:
         include:
           - platform: linux-x64
             os: ubuntu-latest
-            pack_cmd: npm run pack:linux
-            run_ffmpeg_test: true
-            artifact_glob: release/aqua-luna-linux-*.AppImage
+            target_args: ''
           - platform: windows-x64
             os: windows-latest
-            pack_cmd: npm run pack:win
-            run_ffmpeg_test: false
-            artifact_glob: release/aqua-luna-windows-*.exe
-          - platform: macos-universal
+            target_args: ''
+          - platform: macos-arm64
             os: macos-latest
-            pack_cmd: npm run pack:mac
-            run_ffmpeg_test: false
-            artifact_glob: release/aqua-luna-macos-*.dmg
+            target_args: '--target aarch64-apple-darwin'
+          - platform: macos-x64
+            os: macos-latest
+            target_args: '--target x86_64-apple-darwin'
 
     steps:
       - name: 簽出程式碼
@@ -45,30 +42,51 @@ jobs:
         with:
           node-version: 22
 
-      - name: 安裝相依套件
-        run: npm install
+      - name: 安裝 Rust Stable 工具鏈
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-x64' && 'x86_64-apple-darwin' || (matrix.platform == 'macos-arm64' && 'aarch64-apple-darwin' || '') }}
 
-      - name: TypeScript 前後端型別檢查
-        run: npm run typecheck
+      - name: 安裝 Linux Tauri v2 系統相依套件
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev libgtk-3-dev ffmpeg
 
-      - name: 執行 FFmpeg MP4 轉檔自動化驗證（Linux）
-        if: matrix.run_ffmpeg_test
+      - name: 安裝前端套件與型別檢查
+        run: |
+          npm ci
+          npm run typecheck
+
+      - name: 執行 FFmpeg 轉檔自動化驗證（Linux）
+        if: matrix.os == 'ubuntu-latest'
         run: npm run test:ffmpeg
 
-      - name: 編譯並打包 ${{ matrix.platform }}
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: ${{ matrix.pack_cmd }}
+      - name: 編譯並打包 Tauri v2 (${{ matrix.platform }})
+        run: npx tauri build ${{ matrix.target_args }}
 
-      - name: 列出打包產出檔案
+      - name: 統一命名輸出檔案 (<程式名>-<平台名>-<CPU架構>)
         shell: bash
-        run: ls -lh release/
+        run: |
+          mkdir -p out-artifacts
+          if [[ "${{ matrix.platform }}" == "linux-x64" ]]; then
+            cp src-tauri/target/release/bundle/appimage/*.AppImage out-artifacts/aqua-luna-linux-x86_64.AppImage || true
+            cp src-tauri/target/release/bundle/deb/*.deb out-artifacts/aqua-luna-linux-x86_64.deb || true
+          elif [[ "${{ matrix.platform }}" == "windows-x64" ]]; then
+            cp src-tauri/target/release/bundle/nsis/*-setup.exe out-artifacts/aqua-luna-windows-x64-setup.exe || true
+            cp src-tauri/target/release/bundle/msi/*.msi out-artifacts/aqua-luna-windows-x64.msi || true
+          elif [[ "${{ matrix.platform }}" == "macos-arm64" ]]; then
+            cp src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg out-artifacts/aqua-luna-macos-arm64.dmg || true
+          elif [[ "${{ matrix.platform }}" == "macos-x64" ]]; then
+            cp src-tauri/target/x86_64-apple-darwin/release/bundle/dmg/*.dmg out-artifacts/aqua-luna-macos-x64.dmg || true
+          fi
+          ls -lh out-artifacts/
 
       - name: 上傳編譯產出至 Actions Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: aqua-luna-${{ matrix.platform }}
-          path: ${{ matrix.artifact_glob }}
+          path: out-artifacts/*
           if-no-files-found: error
 
   release:
@@ -77,16 +95,13 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - name: 下載三平台編譯產出
+      - name: 下載全平台編譯產出
         uses: actions/download-artifact@v4
         with:
           path: release-artifacts
           merge-multiple: true
 
-      - name: 檢查待發佈檔案
-        run: ls -lh release-artifacts/
-
-      - name: 建立 GitHub Release 並附加執行檔
+      - name: 建立 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
