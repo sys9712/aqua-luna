@@ -1,41 +1,36 @@
 {
   "name": "aqua-luna",
   "version": "1.0.0",
-  "description": "水月留影（Aqua-Luna）— 跨平台本機螢幕＋圓形鏡頭錄影器，支援拖曳泡泡、S/M/L 縮放、4 套科技感 HUD 皮膚、倒數計時與停止直接輸出桌面 MP4",
+  "description": "水月留影（Aqua-Luna）— 基於 Rust + Tauri v2 打造的跨平台極致輕量本機螢幕＋圓形鏡頭錄影器",
   "author": "Aqua-Luna",
-  "main": "dist-electron/main.js",
   "scripts": {
     "dev:renderer": "vite",
-    "dev:electron": "tsc -p tsconfig.electron.json && electron .",
-    "dev": "concurrently -k -n VITE,ELECTRON -c cyan,green \"vite\" \"wait-on tcp:5173 && tsc -p tsconfig.electron.json && electron .\"",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
+    "dev": "tauri dev",
+    "typecheck": "tsc --noEmit",
     "build:renderer": "vite build",
-    "build:electron": "tsc -p tsconfig.electron.json",
-    "build": "npm run build:renderer && npm run build:electron",
-    "test:ffmpeg": "node scripts/test-ffmpeg-remux.mjs",
-    "pack:linux": "npm run build && electron-builder --linux AppImage --x64 --publish never",
-    "pack:win": "npm run build && electron-builder --win portable nsis --x64 --publish never",
-    "pack:mac": "npm run build && electron-builder --mac dmg --arm64 --x64 --publish never"
+    "build": "tauri build",
+    "test:ffmpeg": "node scripts/test-ffmpeg-remux.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.7",
-    "ffmpeg-static": "^5.2.0",
+    "@tauri-apps/api": "^2.2.0",
+    "@tauri-apps/plugin-dialog": "^2.2.0",
+    "@tauri-apps/plugin-global-shortcut": "^2.2.0",
+    "@tauri-apps/plugin-notification": "^2.2.0",
+    "@tauri-apps/plugin-opener": "^2.2.5",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.2.7",
     "@types/node": "^22.10.2",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
-    "concurrently": "^9.1.0",
-    "electron": "^33.2.1",
-    "electron-builder": "^25.1.8",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.16",
     "typescript": "^5.7.2",
-    "vite": "^6.0.3",
-    "wait-on": "^8.0.1"
+    "vite": "^6.0.3"
   }
 }

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "水月留影 Aqua-Luna",
+  "version": "1.0.0",
+  "identifier": "com.aqualuna.recorder",
+  "build": {
+    "beforeDevCommand": "npm run dev:renderer",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm run build:renderer",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "windows": [
+      {
+        "label": "studio",
+        "title": "水月留影 · Aqua-Luna",
+        "url": "index.html#/studio",
+        "width": 1020,
+        "height": 700,
+        "minWidth": 860,
+        "minHeight": 620,
+        "resizable": true,
+        "decorations": true,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "category": "Video",
+    "shortDescription": "水月留影 · Aqua-Luna 跨平台螢幕＋圓形鏡頭錄影器",
+    "longDescription": "基於 Rust + Tauri v2 打造的極致輕量跨平台本機螢幕與圓形鏡頭泡泡錄影器，支援拖曳泡泡、S/M/L 縮放、4 套科技感 HUD 皮膚、倒數計時與停止直接輸出桌面 MP4。"
+  }
+}

@@ -16,7 +16,8 @@ import {
   VideoCamera,
   VideoCameraSlash,
 } from '@phosphor-icons/react';
-import { AppSettings, RecordingRuntimeState } from '../../electron/types/ipc';
+import { AppSettings, RecordingRuntimeState } from '../types/app';
+import { appBridge } from '../api/bridge';
 import { applyThemeFromSettings, formatDuration } from '../utils/theme';
 
 export const FloatingBarPage: React.FC = () => {
@@ -37,17 +38,17 @@ export const FloatingBarPage: React.FC = () => {
   });
 
   useEffect(() => {
-    window.electronAPI.getSettings().then((s) => {
+    appBridge.getSettings().then((s) => {
       setSettings(s);
       applyThemeFromSettings(s);
     });
-    window.electronAPI.getRuntimeState().then(setRuntime);
+    appBridge.getRuntimeState().then(setRuntime);
 
-    const unsubSettings = window.electronAPI.onSettingsChanged((s) => {
+    const unsubSettings = appBridge.onSettingsChanged((s) => {
       setSettings(s);
       applyThemeFromSettings(s);
     });
-    const unsubRuntime = window.electronAPI.onRuntimeStateChanged(setRuntime);
+    const unsubRuntime = appBridge.onRuntimeStateChanged(setRuntime);
 
     return () => {
       unsubSettings();
@@ -69,7 +70,7 @@ export const FloatingBarPage: React.FC = () => {
     if (dx !== 0 || dy !== 0) {
       dragRef.current.lastX = e.screenX;
       dragRef.current.lastY = e.screenY;
-      window.electronAPI.moveFloatingBar(dx, dy);
+      appBridge.moveFloatingBar(dx, dy);
     }
   };
 
@@ -116,7 +117,7 @@ export const FloatingBarPage: React.FC = () => {
         {/* 暫停 / 繼續按鈕 */}
         <button
           type="button"
-          onClick={() => window.electronAPI.requestTogglePause()}
+          onClick={() => appBridge.togglePauseRecording()}
           aria-label={isPaused ? '繼續錄影' : '暫停錄影'}
           title={isPaused ? '繼續錄影' : '暫停錄影'}
           className="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-medium bg-surface-muted hover:border-primary/50 border border-border cursor-pointer transition-colors"
@@ -128,7 +129,7 @@ export const FloatingBarPage: React.FC = () => {
         {/* 停止並輸出 MP4 按鈕 */}
         <button
           type="button"
-          onClick={() => window.electronAPI.requestStopRecording()}
+          onClick={() => appBridge.stopRecording()}
           aria-label="停止錄影並輸出 MP4"
           title="停止錄影並直接輸出至桌面"
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-recording hover:bg-recording-hover text-recording-fg tech-record-glow cursor-pointer transition-colors"
@@ -142,7 +143,7 @@ export const FloatingBarPage: React.FC = () => {
           <button
             type="button"
             onClick={() =>
-              window.electronAPI.updateSettings({ cameraEnabled: !settings.cameraEnabled })
+              appBridge.updateSettings({ cameraEnabled: !settings.cameraEnabled })
             }
             aria-label={settings.cameraEnabled ? '隱藏鏡頭泡泡' : '顯示鏡頭泡泡'}
             title={settings.cameraEnabled ? '隱藏鏡頭泡泡' : '顯示鏡頭泡泡'}
@@ -163,7 +164,7 @@ export const FloatingBarPage: React.FC = () => {
         {/* 隱藏迷你控制列（可透過系統匣或快捷鍵繼續控制） */}
         <button
           type="button"
-          onClick={() => window.electronAPI.hideFloatingBar()}
+          onClick={() => appBridge.hideFloatingBar()}
           aria-label="隱藏控制列"
           title="暫時隱藏控制列（仍可使用快捷鍵或系統匣停止）"
           className="p-1.5 rounded-full text-fg-muted hover:bg-surface-muted hover:text-fg cursor-pointer transition-colors"

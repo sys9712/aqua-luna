@@ -34,11 +34,11 @@ import {
   CaptureSourceInfo,
   RecordingRecord,
   RecordingRuntimeState,
-} from '../../electron/types/ipc';
+} from '../types/app';
+import { appBridge } from '../api/bridge';
 import { RecentRecordings } from '../components/RecentRecordings';
 import { SettingsPanel } from '../components/SettingsPanel';
 import { SourcePicker } from '../components/SourcePicker';
-import { CaptureEngine } from '../engine/captureEngine';
 import {
   applyThemeFromSettings,
   formatDuration,
@@ -65,18 +65,14 @@ export const StudioPage: React.FC = () => {
     lastRecord: null,
   });
 
-  const engineRef = useRef<CaptureEngine | null>(null);
   const latestSettingsRef = useRef<AppSettings | null>(null);
+  const latestRuntimeRef = useRef<RecordingRuntimeState>(runtime);
 
-  if (!engineRef.current) {
-    engineRef.current = new CaptureEngine();
-  }
-
-  /** 重新掃描系統可擷取的螢幕與視窗來源 */
+  /** 重新掃描系統可擷取的顯示器來源 */
   const refreshSources = useCallback(async () => {
     setLoadingSources(true);
     try {
-      const list = await window.electronAPI.getCaptureSources();
+      const list = await appBridge.getCaptureSources();
       setSources(list);
     } finally {
       setLoadingSources(false);
@@ -94,9 +90,9 @@ export const StudioPage: React.FC = () => {
     }
   }, []);
 
-  /** 更新設定（寫入主行程持久化並同步所有視窗） */
+  /** 更新設定（寫入 Rust 後端持久化並同步所有視窗） */
   const handleUpdateSettings = useCallback(async (partial: Partial<AppSettings>) => {
-    const updated = await window.electronAPI.updateSettings(partial);
+    const updated = await appBridge.updateSettings(partial);
     setSettings(updated);
     latestSettingsRef.current = updated;
     applyThemeFromSettings(updated);
@@ -104,32 +100,46 @@ export const StudioPage: React.FC = () => {
 
   // 初始化載入與跨視窗事件訂閱
   useEffect(() => {
-    window.electronAPI.getSettings().then((s) => {
+    appBridge.getSettings().then((s) => {
       setSettings(s);
       latestSettingsRef.current = s;
       applyThemeFromSettings(s);
     });
-    window.electronAPI.getRuntimeState().then(setRuntime);
-    window.electronAPI.getRecentRecordings().then(setRecords);
+    appBridge.getRuntimeState().then((st) => {
+      setRuntime(st);
+      latestRuntimeRef.current = st;
+    });
+    appBridge.getRecentRecordings().then(setRecords);
     refreshSources();
     refreshMediaDevices();
 
-    const unsubSettings = window.electronAPI.onSettingsChanged((s) => {
+    const unsubSettings = appBridge.onSettingsChanged((s) => {
       setSettings(s);
       latestSettingsRef.current = s;
       applyThemeFromSettings(s);
     });
-    const unsubRuntime = window.electronAPI.onRuntimeStateChanged(setRuntime);
-    const unsubRecords = window.electronAPI.onRecentRecordingsChanged(setRecords);
-    const unsubCmd = window.electronAPI.onRecorderCommand((cmd) => {
-      const currentSettings = latestSettingsRef.current;
-      if (!currentSettings || !engineRef.current) return;
-      if (cmd === 'start') {
-        engineRef.current.start(currentSettings).catch(console.error);
-      } else if (cmd === 'toggle-pause') {
-        engineRef.current.togglePause();
-      } else if (cmd === 'stop') {
-        engineRef.current.stop().catch(console.error);
+    const unsubRuntime = appBridge.onRuntimeStateChanged((st) => {
+      setRuntime(st);
+      latestRuntimeRef.current = st;
+    });
+    const unsubRecords = appBridge.onRecentRecordingsChanged(setRecords);
+    const unsubTray = appBridge.onTrayAction((action) => {
+      const curSettings = latestSettingsRef.current;
+      const curRuntime = latestRuntimeRef.current;
+      if (action === 'toggle-record') {
+        if (curRuntime.status === 'idle') {
+          void appBridge.startRecording();
+        } else if (curRuntime.status === 'recording' || curRuntime.status === 'paused') {
+          void appBridge.stopRecording();
+        }
+      } else if (action === 'toggle-pause') {
+        if (curRuntime.status === 'recording' || curRuntime.status === 'paused') {
+          void appBridge.togglePauseRecording();
+        }
+      } else if (action === 'toggle-bubble' && curSettings) {
+        void appBridge.updateSettings({ cameraEnabled: !curSettings.cameraEnabled });
+      } else if (action === 'cycle-bubble-size') {
+        void appBridge.cycleBubbleSize();
       }
     });
 
@@ -146,7 +156,7 @@ export const StudioPage: React.FC = () => {
       unsubSettings();
       unsubRuntime();
       unsubRecords();
-      unsubCmd();
+      unsubTray();
       mq.removeEventListener('change', handleSystemTheme);
     };
   }, [refreshSources, refreshMediaDevices]);
@@ -225,18 +235,18 @@ export const StudioPage: React.FC = () => {
 
   const handleStart = () => {
     if (settings.captureMode === 'region' && !settings.region) {
-      window.electronAPI.openRegionSelector();
+      void appBridge.openRegionSelector();
       return;
     }
-    engineRef.current?.start(settings).catch(console.error);
+    void appBridge.startRecording().catch(console.error);
   };
 
   const handleTogglePause = () => {
-    engineRef.current?.togglePause();
+    void appBridge.togglePauseRecording().catch(console.error);
   };
 
   const handleStop = () => {
-    engineRef.current?.stop().catch(console.error);
+    void appBridge.stopRecording().catch(console.error);
   };
 
   return (
@@ -352,7 +362,7 @@ export const StudioPage: React.FC = () => {
             <button
               type="button"
               onClick={() =>
-                window.electronAPI.revealRecordingInFolder(runtime.lastRecord!.filePath)
+                appBridge.revealRecordingInFolder(runtime.lastRecord!.filePath)
               }
               className="text-primary font-semibold hover:underline cursor-pointer shrink-0"
             >
@@ -373,7 +383,7 @@ export const StudioPage: React.FC = () => {
             loading={loadingSources}
             onRefresh={refreshSources}
             onUpdateSettings={handleUpdateSettings}
-            onOpenRegionSelector={() => window.electronAPI.openRegionSelector()}
+            onOpenRegionSelector={() => appBridge.openRegionSelector()}
           />
 
           {/* 2. 開箱即用快速控制列（鏡頭泡泡 + S/M/L、麥克風、系統音訊） */}
@@ -570,9 +580,9 @@ export const StudioPage: React.FC = () => {
           {/* 4. 最近錄影輸出清單 */}
           <RecentRecordings
             records={records}
-            onPlay={(fp) => window.electronAPI.openRecordingFile(fp)}
-            onReveal={(fp) => window.electronAPI.revealRecordingInFolder(fp)}
-            onDelete={(id) => window.electronAPI.deleteRecordingRecord(id, false)}
+            onPlay={(fp) => appBridge.openRecordingFile(fp)}
+            onReveal={(fp) => appBridge.revealRecordingInFolder(fp)}
+            onDelete={(id) => appBridge.deleteRecordingRecord(id, false)}
           />
         </div>
 
@@ -585,11 +595,11 @@ export const StudioPage: React.FC = () => {
               mics={mics}
               onUpdate={handleUpdateSettings}
               onSelectOutputDir={async () => {
-                const chosen = await window.electronAPI.selectOutputDir();
+                const chosen = await appBridge.selectOutputDir();
                 if (chosen) handleUpdateSettings({ outputDir: chosen });
               }}
               onReset={async () => {
-                const reset = await window.electronAPI.resetSettings();
+                const reset = await appBridge.resetSettings();
                 setSettings(reset);
                 latestSettingsRef.current = reset;
                 applyThemeFromSettings(reset);

@@ -6,20 +6,21 @@
  * - 外環顏色自動套用使用者設定的 `--color-recording`（可改色）。
  */
 import React, { useEffect, useState } from 'react';
-import { RecordingRuntimeState } from '../../electron/types/ipc';
+import { RecordingRuntimeState } from '../types/app';
+import { appBridge } from '../api/bridge';
 import { applyThemeFromSettings } from '../utils/theme';
 
 export const CountdownPage: React.FC = () => {
   const [remaining, setRemaining] = useState<number>(3);
 
   useEffect(() => {
-    window.electronAPI.getSettings().then(applyThemeFromSettings);
-    window.electronAPI.getRuntimeState().then((st) => {
+    appBridge.getSettings().then(applyThemeFromSettings);
+    appBridge.getRuntimeState().then((st) => {
       if (st.countdownRemaining > 0) setRemaining(st.countdownRemaining);
     });
 
-    const unsubSettings = window.electronAPI.onSettingsChanged(applyThemeFromSettings);
-    const unsubRuntime = window.electronAPI.onRuntimeStateChanged(
+    const unsubSettings = appBridge.onSettingsChanged(applyThemeFromSettings);
+    const unsubRuntime = appBridge.onRuntimeStateChanged(
       (st: RecordingRuntimeState) => {
         if (st.countdownRemaining > 0) {
           setRemaining(st.countdownRemaining);

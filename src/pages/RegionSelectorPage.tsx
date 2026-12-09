@@ -8,6 +8,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { Check, Crop, X } from '@phosphor-icons/react';
+import { appBridge } from '../api/bridge';
 import { applyThemeFromSettings } from '../utils/theme';
 
 type AspectMode = 'free' | '16:9' | '9:16' | '1:1';
@@ -26,7 +27,7 @@ export const RegionSelectorPage: React.FC = () => {
   const [box, setBox] = useState<Box | null>(null);
 
   useEffect(() => {
-    window.electronAPI.getSettings().then((s) => {
+    appBridge.getSettings().then((s) => {
       applyThemeFromSettings(s);
       if (s.region) {
         setBox({
@@ -40,7 +41,7 @@ export const RegionSelectorPage: React.FC = () => {
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        window.electronAPI.cancelRegionSelection();
+        appBridge.cancelRegionSelection();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -86,8 +87,8 @@ export const RegionSelectorPage: React.FC = () => {
 
   const handleConfirm = async () => {
     if (!box || box.width < 60 || box.height < 60) return;
-    const bounds = await window.electronAPI.getPrimaryDisplayBounds();
-    await window.electronAPI.confirmRegionSelection({
+    const bounds = await appBridge.getPrimaryDisplayBounds();
+    await appBridge.confirmRegionSelection({
       x: box.x,
       y: box.y,
       width: box.width,
@@ -153,7 +154,7 @@ export const RegionSelectorPage: React.FC = () => {
       <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 px-4 py-2.5 rounded-full tech-panel">
         <button
           type="button"
-          onClick={() => window.electronAPI.cancelRegionSelection()}
+          onClick={() => appBridge.cancelRegionSelection()}
           className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-medium text-fg-muted hover:text-fg hover:bg-surface-muted cursor-pointer transition-colors"
         >
           <X size={15} weight="bold" />

@@ -7,7 +7,7 @@
  *   `--color-recording`、`--color-recording-hover` 與 `--color-recording-fg`，
  *   自動計算最佳對比文字色（確保 WCAG AA 可讀性），實現全介面「紅色可改色」。
  */
-import { AppSettings, TechSkin } from '../../electron/types/ipc';
+import { AppSettings, TechSkin } from '../types/app';
 
 /** 4 套可切換的科技感視覺皮膚定義 */
 export const TECH_SKINS: Array<{

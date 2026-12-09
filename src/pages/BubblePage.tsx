@@ -23,7 +23,8 @@ import {
   AppSettings,
   BubbleSizePreset,
   resolveBubbleDiameter,
-} from '../../electron/types/ipc';
+} from '../types/app';
+import { appBridge } from '../api/bridge';
 import { applyThemeFromSettings } from '../utils/theme';
 
 export const BubblePage: React.FC = () => {
@@ -40,11 +41,11 @@ export const BubblePage: React.FC = () => {
 
   // 載入初始設定並訂閱即時設定變更
   useEffect(() => {
-    window.electronAPI.getSettings().then((s) => {
+    appBridge.getSettings().then((s) => {
       setSettings(s);
       applyThemeFromSettings(s);
     });
-    return window.electronAPI.onSettingsChanged((s) => {
+    return appBridge.onSettingsChanged((s) => {
       setSettings(s);
       applyThemeFromSettings(s);
     });
@@ -115,7 +116,7 @@ export const BubblePage: React.FC = () => {
     if (dx !== 0 || dy !== 0) {
       dragRef.current.lastX = e.screenX;
       dragRef.current.lastY = e.screenY;
-      window.electronAPI.moveBubbleWindow(dx, dy);
+      appBridge.moveBubbleWindow(dx, dy);
     }
   };
 
@@ -129,7 +130,7 @@ export const BubblePage: React.FC = () => {
 
   /** 切換 S / M / L 預設尺寸 */
   const selectSizePreset = (preset: BubbleSizePreset) => {
-    window.electronAPI.updateSettings({ bubbleSizePreset: preset });
+    appBridge.updateSettings({ bubbleSizePreset: preset });
   };
 
   return (
@@ -207,7 +208,7 @@ export const BubblePage: React.FC = () => {
         <button
           type="button"
           onClick={() =>
-            window.electronAPI.updateSettings({ bubbleMirror: !settings.bubbleMirror })
+            appBridge.updateSettings({ bubbleMirror: !settings.bubbleMirror })
           }
           aria-label="切換左右鏡像"
           title="左右鏡像翻轉"
@@ -223,7 +224,7 @@ export const BubblePage: React.FC = () => {
         <button
           type="button"
           onClick={() =>
-            window.electronAPI.updateSettings({
+            appBridge.updateSettings({
               bubbleShape: settings.bubbleShape === 'circle' ? 'rounded' : 'circle',
             })
           }
@@ -240,7 +241,7 @@ export const BubblePage: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => window.electronAPI.updateSettings({ cameraEnabled: false })}
+          onClick={() => appBridge.updateSettings({ cameraEnabled: false })}
           aria-label="隱藏鏡頭泡泡"
           title="隱藏鏡頭泡泡"
           className="p-1 rounded-full text-fg-muted hover:bg-surface-muted hover:text-fg cursor-pointer transition-colors"

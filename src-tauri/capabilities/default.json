@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "水月留影 Aqua-Luna 五大視窗共用權限設定",
+  "windows": ["studio", "bubble", "countdown", "region", "floating-bar"],
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "core:window:default",
+    "dialog:default",
+    "opener:default",
+    "notification:default",
+    "global-shortcut:default"
+  ]
+}

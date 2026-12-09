@@ -11,7 +11,7 @@ import {
   Play,
   Trash,
 } from '@phosphor-icons/react';
-import { RecordingRecord } from '../../electron/types/ipc';
+import { RecordingRecord } from '../types/app';
 import { formatDuration, formatFileSize } from '../utils/theme';
 
 interface RecentRecordingsProps {

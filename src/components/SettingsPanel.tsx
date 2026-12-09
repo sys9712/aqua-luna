@@ -26,7 +26,7 @@ import {
   FpsPreset,
   OutputFormat,
   ResolutionPreset,
-} from '../../electron/types/ipc';
+} from '../types/app';
 import {
   ACCENT_COLOR_PRESETS,
   BUBBLE_BORDER_PRESETS,
@@ -669,7 +669,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
             {/* 全域快捷鍵自訂 */}
             <div className="pt-3 border-t border-border space-y-2.5">
-              <div className="text-xs font-semibold text-fg">全域快捷鍵（Electron 格式）</div>
+              <div className="text-xs font-semibold text-fg">全域快捷鍵（跨平台格式）</div>
               {(
                 [
                   { key: 'toggleRecord', label: '開始 / 停止錄影' },
