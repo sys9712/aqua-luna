@@ -13,9 +13,9 @@
     "build:electron": "tsc -p tsconfig.electron.json",
     "build": "npm run build:renderer && npm run build:electron",
     "test:ffmpeg": "node scripts/test-ffmpeg-remux.mjs",
-    "pack:linux": "npm run build && electron-builder --linux AppImage --x64",
-    "pack:win": "npm run build && electron-builder --win nsis portable --x64",
-    "pack:mac": "npm run build && electron-builder --mac dmg --arm64 --x64"
+    "pack:linux": "npm run build && electron-builder --linux AppImage --x64 --publish never",
+    "pack:win": "npm run build && electron-builder --win portable nsis --x64 --publish never",
+    "pack:mac": "npm run build && electron-builder --mac dmg --arm64 --x64 --publish never"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.7",
