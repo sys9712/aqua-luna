@@ -1,0 +1,185 @@
+/**
+ * 全域樣式表與 4 套可切換科技感皮膚（Tech Skins）Token 定義
+ *
+ * 支援皮膚：
+ * 1. cyber-cyan      — 賽博青光 Cyber HUD（預設）
+ * 2. matrix-emerald  — 矩陣終端 Matrix Core
+ * 3. quantum-violet  — 量子紫光 Quantum Nebula
+ * 4. titanium-light  — 鈦銀光學 Titanium Lab（亮色科技風）
+ */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+:root[data-tech-skin='cyber-cyan'] {
+  --color-bg: #050914;
+  --color-surface: rgba(11, 20, 38, 0.84);
+  --color-surface-solid: #0B1426;
+  --color-surface-muted: rgba(18, 33, 60, 0.72);
+  --color-text: #E2F4FF;
+  --color-text-muted: #7FA3C2;
+  --color-border: rgba(6, 182, 212, 0.24);
+  --color-primary: #06B6D4;
+  --color-primary-glow: rgba(6, 182, 212, 0.34);
+  --color-success: #10B981;
+  --color-warning: #F59E0B;
+  --color-ring: #22D3EE;
+  --tech-grid-line: rgba(6, 182, 212, 0.08);
+  --tech-ambient-1: rgba(6, 182, 212, 0.16);
+  --tech-ambient-2: rgba(59, 130, 246, 0.12);
+
+  --color-recording: #E11D48;
+  --color-recording-hover: #BE123C;
+  --color-recording-fg: #FFFFFF;
+  --color-recording-glow: rgba(225, 29, 72, 0.45);
+}
+
+:root[data-tech-skin='matrix-emerald'] {
+  --color-bg: #030A07;
+  --color-surface: rgba(7, 22, 16, 0.86);
+  --color-surface-solid: #071610;
+  --color-surface-muted: rgba(12, 36, 26, 0.75);
+  --color-text: #DCFCE7;
+  --color-text-muted: #6EE7B7;
+  --color-border: rgba(16, 185, 129, 0.28);
+  --color-primary: #10B981;
+  --color-primary-glow: rgba(16, 185, 129, 0.36);
+  --color-success: #34D399;
+  --color-warning: #FBBF24;
+  --color-ring: #34D399;
+  --tech-grid-line: rgba(16, 185, 129, 0.085);
+  --tech-ambient-1: rgba(16, 185, 129, 0.16);
+  --tech-ambient-2: rgba(5, 150, 105, 0.12);
+}
+
+:root[data-tech-skin='quantum-violet'] {
+  --color-bg: #080514;
+  --color-surface: rgba(19, 13, 38, 0.84);
+  --color-surface-solid: #130D26;
+  --color-surface-muted: rgba(32, 21, 61, 0.72);
+  --color-text: #F3E8FF;
+  --color-text-muted: #A78BFA;
+  --color-border: rgba(168, 85, 247, 0.28);
+  --color-primary: #A855F7;
+  --color-primary-glow: rgba(168, 85, 247, 0.38);
+  --color-success: #10B981;
+  --color-warning: #F59E0B;
+  --color-ring: #C084FC;
+  --tech-grid-line: rgba(168, 85, 247, 0.085);
+  --tech-ambient-1: rgba(168, 85, 247, 0.18);
+  --tech-ambient-2: rgba(236, 72, 153, 0.12);
+}
+
+:root[data-tech-skin='titanium-light'] {
+  --color-bg: #EDF2F8;
+  --color-surface: rgba(255, 255, 255, 0.86);
+  --color-surface-solid: #FFFFFF;
+  --color-surface-muted: rgba(226, 234, 245, 0.72);
+  --color-text: #0F172A;
+  --color-text-muted: #475569;
+  --color-border: rgba(37, 99, 235, 0.2);
+  --color-primary: #2563EB;
+  --color-primary-glow: rgba(37, 99, 235, 0.22);
+  --color-success: #059669;
+  --color-warning: #D97706;
+  --color-ring: #2563EB;
+  --tech-grid-line: rgba(37, 99, 235, 0.06);
+  --tech-ambient-1: rgba(37, 99, 235, 0.09);
+  --tech-ambient-2: rgba(6, 182, 212, 0.08);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: 'Work Sans', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  user-select: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 科技感精密藍圖網格與環境光暈背景 */
+.tech-canvas-bg {
+  background-color: var(--color-bg);
+  background-image:
+    radial-gradient(circle at 12% 10%, var(--tech-ambient-1), transparent 42%),
+    radial-gradient(circle at 88% 88%, var(--tech-ambient-2), transparent 45%),
+    linear-gradient(var(--tech-grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--tech-grid-line) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+}
+
+/* 科技感玻璃 HUD 面板（附細緻頂部高光與發光外框） */
+.tech-panel {
+  background: var(--color-surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--color-border);
+  box-shadow:
+    0 8px 28px rgba(2, 6, 23, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* 主互動發光按鈕 */
+.tech-primary-glow {
+  box-shadow: 0 0 18px var(--color-primary-glow);
+}
+
+/* 錄影主動作按鈕發光效果（隨可改色 Token 變色） */
+.tech-record-glow {
+  box-shadow: 0 0 22px var(--color-recording-glow);
+}
+
+/* 科技感 HUD 旋轉光環動畫（供倒數覆蓋層使用） */
+@keyframes hudSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-hud-spin {
+  animation: hudSpin 6s linear infinite;
+}
+
+/* 細緻自訂捲軸 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-primary);
+}
+
+/* 鍵盤無障礙焦點環 */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+/* 減弱動態效果偏好 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,48 @@
+# electron-builder 跨平台打包設定
+# 編譯產出檔名遵循規範：<程式名>-<平台名>-<CPU架構>.<副檔名>
+appId: com.aqualuna.recorder
+productName: 水月留影 Aqua-Luna
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - build/icon.png
+  - package.json
+asarUnpack:
+  - "**/node_modules/ffmpeg-static/**"
+  - "build/icon.png"
+extraMetadata:
+  main: dist-electron/main.js
+linux:
+  target:
+    - target: AppImage
+      arch:
+        - x64
+  category: AudioVideo
+  icon: build/icon.png
+  artifactName: aqua-luna-linux-${arch}.${ext}
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  icon: build/icon.png
+  artifactName: aqua-luna-windows-${arch}.${ext}
+mac:
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+  category: public.app-category.video
+  icon: build/icon.png
+  artifactName: aqua-luna-macos-${arch}.${ext}
+  extendInfo:
+    NSCameraUsageDescription: 需要攝影機權限以顯示圓形鏡頭泡泡。
+    NSMicrophoneUsageDescription: 需要麥克風權限以錄製旁白音訊。
+    NSScreenCaptureUsageDescription: 需要螢幕錄製權限以擷取桌面與視窗畫面。
