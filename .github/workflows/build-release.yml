@@ -21,7 +21,7 @@ jobs:
       matrix:
         include:
           - platform: linux-x64
-            os: ubuntu-latest
+            os: ubuntu-22.04
             target_args: ''
           - platform: windows-x64
             os: windows-latest
@@ -48,7 +48,7 @@ jobs:
           targets: ${{ matrix.platform == 'macos-x64' && 'x86_64-apple-darwin' || (matrix.platform == 'macos-arm64' && 'aarch64-apple-darwin' || '') }}
 
       - name: 安裝 Linux Tauri v2 系統相依套件
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.platform == 'linux-x64'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev libgtk-3-dev ffmpeg
@@ -59,7 +59,7 @@ jobs:
           npm run typecheck
 
       - name: 執行 FFmpeg 轉檔自動化驗證（Linux）
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.platform == 'linux-x64'
         run: npm run test:ffmpeg
 
       - name: 編譯並打包 Tauri v2 (${{ matrix.platform }})
