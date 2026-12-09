@@ -1,0 +1,45 @@
+# 水月留影 · Aqua-Luna 跨平台自動編譯與發佈工作流
+#
+# 觸發條件：
+# 1. 推送至 main 分支：自動執行型別檢查與三平台（Linux / Windows / macOS）編譯打包，產出上傳至 Actions Artifacts。
+# 2. 推送版本標籤（v*，例如 v1.0.0）：除編譯三平台外，自動建立 GitHub Release 並附加所有平台執行檔。
+# 3. workflow_dispatch：可隨時於 GitHub Actions 頁面手動一鍵觸發編譯。
+name: Build & Release (Aqua-Luna)
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            os: ubuntu-latest
+            pack_cmd: npm run pack:linux
+            run_ffmpeg_test: true
+            artifact_glob: release/aqua-luna-linux-*.AppImage
+          - platform: windows-x64
+            os: windows-latest
+            pack_cmd: npm run pack:win
+            run_ffmpeg_test: false
+            artifact_glob: release/aqua-luna-windows-*.exe
+          - platform: macos-universal
+            os: macos-latest
+            pack_cmd: npm run pack:mac
+            run_ffmpeg_test: false
+            artifact_glob: release/aqua-luna-macos-*.dmg
+    steps:
+      - name: 簽出程式碼
+        uses: actions/checkout@v4
+      - name: 安裝 Node.js 22 LTS
+        uses: actions/setup-node@v4
+        with:
