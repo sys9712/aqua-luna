@@ -8,30 +8,75 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      build_linux_x64:
+        description: 'Linux (x64)'
+        type: boolean
+        default: true
+      build_windows_x64:
+        description: 'Windows (x64)'
+        type: boolean
+        default: true
+      build_macos_arm64:
+        description: 'macOS (Apple Silicon / arm64)'
+        type: boolean
+        default: true
+      build_macos_x64:
+        description: 'macOS (Intel / x64)'
+        type: boolean
+        default: true
 
 permissions:
   contents: write
 
 jobs:
+  prepare:
+    name: Select platforms
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set.outputs.matrix }}
+    steps:
+      - id: set
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          LINUX_X64: ${{ inputs.build_linux_x64 }}
+          WINDOWS_X64: ${{ inputs.build_windows_x64 }}
+          MACOS_ARM64: ${{ inputs.build_macos_arm64 }}
+          MACOS_X64: ${{ inputs.build_macos_x64 }}
+        run: |
+          if [[ "$EVENT" != "workflow_dispatch" ]]; then
+            LINUX_X64=true
+            WINDOWS_X64=true
+            MACOS_ARM64=true
+            MACOS_X64=true
+          fi
+          MATRIX=$(jq -cn \
+            --argjson linux "${LINUX_X64:-false}" \
+            --argjson windows "${WINDOWS_X64:-false}" \
+            --argjson mac_arm "${MACOS_ARM64:-false}" \
+            --argjson mac_x64 "${MACOS_X64:-false}" \
+            '[
+              (if $linux   then {platform:"linux-x64",   os:"ubuntu-22.04",   target_args:""} else empty end),
+              (if $windows then {platform:"windows-x64", os:"windows-latest", target_args:""} else empty end),
+              (if $mac_arm then {platform:"macos-arm64", os:"macos-latest",   target_args:"--target aarch64-apple-darwin"} else empty end),
+              (if $mac_x64 then {platform:"macos-x64",   os:"macos-latest",   target_args:"--target x86_64-apple-darwin"} else empty end)
+            ]')
+          if [[ "$MATRIX" == "[]" ]]; then
+            echo "::error::請至少勾選一個要編譯的平台"
+            exit 1
+          fi
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+          echo "Selected platforms: $MATRIX"
+
   build:
     name: Build ${{ matrix.platform }}
+    needs: prepare
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: linux-x64
-            os: ubuntu-22.04
-            target_args: ''
-          - platform: windows-x64
-            os: windows-latest
-            target_args: ''
-          - platform: macos-arm64
-            os: macos-latest
-            target_args: '--target aarch64-apple-darwin'
-          - platform: macos-x64
-            os: macos-latest
-            target_args: '--target x86_64-apple-darwin'
+        include: ${{ fromJson(needs.prepare.outputs.matrix) }}
 
     steps:
       - name: 簽出程式碼

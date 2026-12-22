@@ -94,18 +94,24 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   return (
     <aside className="flex flex-col h-full rounded-xl tech-panel overflow-hidden">
       {/* 分頁列 */}
-      <div className="grid grid-cols-4 border-b border-border bg-surface-muted/40 p-1 gap-1">
+      <div
+        role="tablist"
+        aria-label="詳細設定分類"
+        className="grid grid-cols-4 border-b border-border bg-surface-muted/40 p-1 gap-1"
+      >
         {tabs.map((t) => {
           const active = tab === t.id;
           return (
             <button
               key={t.id}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => setTab(t.id)}
-              className={`flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1.5 rounded-lg text-[11px] font-medium cursor-pointer transition-all ${
+              className={`flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1.5 rounded-lg text-[11px] font-medium cursor-pointer transition-all duration-150 ${
                 active
-                  ? 'bg-surface text-fg shadow-sm'
-                  : 'text-fg-muted hover:text-fg'
+                  ? 'bg-surface text-fg shadow-sm border border-primary/25'
+                  : 'text-fg-muted hover:text-fg border border-transparent'
               }`}
             >
               {t.icon}
@@ -136,8 +142,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                       <button
                         key={skin.id}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => onUpdate({ techSkin: skin.id })}
-                        className={`p-2 rounded-xl border text-left cursor-pointer transition-all ${
+                        className={`p-2 rounded-xl border text-left cursor-pointer transition-all duration-150 ${
                           active
                             ? 'border-primary bg-primary/15 tech-primary-glow'
                             : 'border-border bg-surface-muted/60 hover:border-primary/50'
@@ -416,17 +423,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     className="w-full accent-primary cursor-pointer"
                   />
                 </div>
-
-                <ToggleRow
-                  label="背景降噪（Noise Suppression）"
-                  checked={settings.noiseSuppression}
-                  onChange={(v) => onUpdate({ noiseSuppression: v })}
-                />
-                <ToggleRow
-                  label="回音消除（Echo Cancellation）"
-                  checked={settings.echoCancellation}
-                  onChange={(v) => onUpdate({ echoCancellation: v })}
-                />
               </div>
             )}
 
@@ -437,28 +433,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 checked={settings.systemAudioEnabled}
                 onChange={(v) => onUpdate({ systemAudioEnabled: v })}
               />
-
-              {settings.systemAudioEnabled && (
-                <div className="space-y-1 pl-2 border-l-2 border-primary/40">
-                  <div className="flex justify-between text-xs">
-                    <span className="font-medium text-fg">系統音訊音量</span>
-                    <span className="font-mono tabular-nums text-fg-muted">
-                      {Math.round(settings.systemAudioVolume * 100)}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={1.5}
-                    step={0.05}
-                    value={settings.systemAudioVolume}
-                    onChange={(e) =>
-                      onUpdate({ systemAudioVolume: Number(e.target.value) })
-                    }
-                    className="w-full accent-primary cursor-pointer"
-                  />
-                </div>
-              )}
             </div>
           </div>
         )}

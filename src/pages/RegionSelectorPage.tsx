@@ -89,8 +89,8 @@ export const RegionSelectorPage: React.FC = () => {
     if (!box || box.width < 60 || box.height < 60) return;
     const bounds = await appBridge.getPrimaryDisplayBounds();
     await appBridge.confirmRegionSelection({
-      x: box.x,
-      y: box.y,
+      x: Math.round(bounds.x + box.x),
+      y: Math.round(bounds.y + box.y),
       width: box.width,
       height: box.height,
       scaleFactor: bounds.scaleFactor || window.devicePixelRatio || 1,

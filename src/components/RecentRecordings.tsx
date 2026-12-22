@@ -30,13 +30,23 @@ export const RecentRecordings: React.FC<RecentRecordingsProps> = ({
   if (records.length === 0) {
     return (
       <section className="rounded-xl tech-panel p-4">
-        <div className="flex items-center gap-2 text-xs font-semibold text-fg mb-2">
-          <FilmStrip size={16} className="text-primary" />
-          <span>最近輸出影片</span>
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-fg">
+            <FilmStrip size={16} className="text-primary" />
+            <span>最近輸出影片</span>
+          </div>
+          <span className="text-[10px] font-mono uppercase tracking-wider text-fg-muted">
+            0 FILES
+          </span>
         </div>
-        <p className="text-xs text-fg-muted py-3 text-center">
-          尚未有錄影紀錄。按下「開始錄影」，停止後將自動輸出標準 MP4 至桌面。
-        </p>
+        <div className="flex items-center gap-3 px-3 py-3 rounded-lg bg-surface-muted/40 border border-dashed border-border/70">
+          <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <FilmStrip size={16} weight="duotone" />
+          </div>
+          <p className="text-xs text-fg-muted leading-relaxed">
+            尚未有錄影紀錄。按下「開始錄影」，停止後將自動輸出標準 MP4 至指定資料夾。
+          </p>
+        </div>
       </section>
     );
   }

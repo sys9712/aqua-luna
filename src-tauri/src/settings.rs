@@ -206,3 +206,21 @@ fn merge_json(base: &mut serde_json::Value, patch: serde_json::Value) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::merge_json;
+    use serde_json::json;
+
+    #[test]
+    fn merge_json_updates_nested_keys_without_clobbering_siblings() {
+        let mut base = json!({
+            "fps": 30,
+            "shortcuts": { "toggleRecord": "A", "togglePause": "B" }
+        });
+        merge_json(&mut base, json!({ "shortcuts": { "toggleRecord": "C" } }));
+        assert_eq!(base["fps"], 30);
+        assert_eq!(base["shortcuts"]["toggleRecord"], "C");
+        assert_eq!(base["shortcuts"]["togglePause"], "B");
+    }
+}

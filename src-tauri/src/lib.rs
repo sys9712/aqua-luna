@@ -282,13 +282,30 @@ fn start_recording(app: AppHandle, state: State<'_, AppState>) -> Result<(), Str
                 windows::sync_by_runtime_state(&app_clone, &next, &settings);
                 let _ = app_clone.emit("runtime:changed", next);
 
-                // 步驟 3：背景計時執行緒（每 500ms 廣播有效錄影時長）
+                // 步驟 3：背景計時執行緒（每 500ms 廣播有效錄影時長並監控 FFmpeg 存活）
                 loop {
                     std::thread::sleep(Duration::from_millis(500));
-                    let (active, paused, elapsed) = {
-                        let rec = recorder_arc.lock().unwrap();
-                        (rec.is_active(), rec.is_paused(), rec.current_elapsed_ms())
+                    let (active, paused, elapsed, crashed_err) = {
+                        let mut rec = recorder_arc.lock().unwrap();
+                        let crashed = rec.check_child_exited();
+                        (rec.is_active(), rec.is_paused(), rec.current_elapsed_ms(), crashed)
                     };
+                    if let Some(err_msg) = crashed_err {
+                        let cur_settings = store_arc.lock().unwrap().get_settings();
+                        let failed = RecordingRuntimeState {
+                            status: "idle".to_string(),
+                            countdown_remaining: 0,
+                            elapsed_ms: 0,
+                            export_progress: 0,
+                            notice_message: Some(err_msg),
+                            last_record: None,
+                        };
+                        *runtime_arc.lock().unwrap() = failed.clone();
+                        windows::sync_by_runtime_state(&app_clone, &failed, &cur_settings);
+                        let _ = app_clone.emit("runtime:changed", failed);
+                        windows::show_studio_window(&app_clone);
+                        break;
+                    }
                     if !active {
                         break;
                     }

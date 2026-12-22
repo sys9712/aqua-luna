@@ -42,39 +42,49 @@ export const SourcePicker: React.FC<SourcePickerProps> = ({
 
   return (
     <section className="rounded-xl tech-panel p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div className="inline-flex items-center p-1 rounded-lg bg-surface-muted border border-border/60">
-          {modes.map((m) => {
-            const active = settings.captureMode === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => {
-                  if (m.id === 'region') {
-                    onUpdateSettings({ captureMode: 'region' });
-                    if (!settings.region) {
-                      onOpenRegionSelector();
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+        <div className="flex items-center gap-3 flex-wrap">
+          <span className="text-[10px] font-mono uppercase tracking-widest text-fg-muted hidden sm:inline">
+            擷取來源
+          </span>
+          <div
+            className="inline-flex items-center p-1 rounded-lg bg-surface-muted border border-border/60"
+            role="group"
+            aria-label="選擇擷取模式"
+          >
+            {modes.map((m) => {
+              const active = settings.captureMode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    if (m.id === 'region') {
+                      onUpdateSettings({ captureMode: 'region' });
+                      if (!settings.region) {
+                        onOpenRegionSelector();
+                      }
+                    } else {
+                      const first = sources[0];
+                      onUpdateSettings({
+                        captureMode: 'screen',
+                        selectedSourceId: first ? first.id : settings.selectedSourceId,
+                      });
                     }
-                  } else {
-                    const first = sources[0];
-                    onUpdateSettings({
-                      captureMode: 'screen',
-                      selectedSourceId: first ? first.id : settings.selectedSourceId,
-                    });
-                  }
-                }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-all ${
-                  active
-                    ? 'bg-surface text-fg shadow-sm'
-                    : 'text-fg-muted hover:text-fg'
-                }`}
-              >
-                {m.icon}
-                <span>{m.label}</span>
-              </button>
-            );
-          })}
+                  }}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-all duration-150 ${
+                    active
+                      ? 'bg-surface text-fg shadow-sm border border-primary/30'
+                      : 'text-fg-muted hover:text-fg border border-transparent'
+                  }`}
+                >
+                  {m.icon}
+                  <span>{m.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <button
@@ -82,7 +92,7 @@ export const SourcePicker: React.FC<SourcePickerProps> = ({
           onClick={onRefresh}
           disabled={loading}
           aria-label="重新整理顯示器來源"
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-fg-muted hover:text-fg hover:bg-surface-muted cursor-pointer transition-colors"
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-fg-muted hover:text-fg hover:bg-surface-muted border border-transparent hover:border-border cursor-pointer transition-colors duration-150 disabled:opacity-50"
         >
           <ArrowsClockwise size={14} className={loading ? 'animate-spin' : ''} />
           <span>重新掃描</span>
@@ -91,17 +101,17 @@ export const SourcePicker: React.FC<SourcePickerProps> = ({
 
       {settings.captureMode === 'region' ? (
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-xl bg-surface-muted/70 border border-dashed border-recording/60">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-recording/15 text-recording flex items-center justify-center shrink-0">
               <Crop size={22} weight="duotone" />
             </div>
-            <div>
-              <p className="text-sm font-semibold text-fg">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-fg tabular-nums">
                 {settings.region
                   ? `已選取自訂區域：${settings.region.width} × ${settings.region.height} px`
                   : '尚未框選錄影區域'}
               </p>
-              <p className="text-xs text-fg-muted mt-0.5">
+              <p className="text-xs text-fg-muted mt-0.5 truncate">
                 {settings.region
                   ? `起點座標 (${settings.region.x}, ${settings.region.y})，由 Rust 原生管線精準擷取`
                   : '點擊右側按鈕展開全螢幕 HUD 框選器，支援自由或 16:9 / 9:16 / 1:1 比例'}
@@ -111,7 +121,7 @@ export const SourcePicker: React.FC<SourcePickerProps> = ({
           <button
             type="button"
             onClick={onOpenRegionSelector}
-            className="px-4 py-2 rounded-lg text-xs font-semibold bg-recording hover:bg-recording-hover text-recording-fg tech-record-glow cursor-pointer transition-colors shrink-0"
+            className="px-4 py-2 rounded-lg text-xs font-semibold bg-recording hover:bg-recording-hover text-recording-fg tech-record-glow cursor-pointer transition-all duration-150 shrink-0"
           >
             {settings.region ? '重新框選範圍' : '開始框選範圍'}
           </button>
@@ -131,26 +141,29 @@ export const SourcePicker: React.FC<SourcePickerProps> = ({
                 <button
                   key={src.id}
                   type="button"
+                  aria-pressed={selected}
                   onClick={() => onUpdateSettings({ selectedSourceId: src.id })}
-                  className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border text-left cursor-pointer transition-all ${
+                  className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border text-left cursor-pointer transition-all duration-150 ${
                     selected
                       ? 'border-primary bg-primary/15 tech-primary-glow'
-                      : 'border-border bg-surface-muted/50 hover:border-primary/50'
+                      : 'border-border bg-surface-muted/50 hover:border-primary/50 hover:bg-surface-muted/80'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
-                        selected ? 'bg-primary text-white' : 'bg-surface text-fg-muted'
+                      className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                        selected ? 'bg-primary text-white' : 'bg-surface text-fg-muted border border-border/60'
                       }`}
                     >
                       <Monitor size={20} weight="duotone" />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-fg truncate" title={src.name}>
-                        {src.name || `顯示器 ${idx + 1}`}
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-semibold text-fg truncate" title={src.name}>
+                          {src.name || `顯示器 ${idx + 1}`}
+                        </span>
                       </div>
-                      <div className="text-[11px] font-mono text-fg-muted mt-0.5">
+                      <div className="text-[11px] font-mono tabular-nums text-fg-muted mt-0.5">
                         {src.width && src.height ? `${src.width} × ${src.height} px` : '全螢幕'}
                       </div>
                     </div>

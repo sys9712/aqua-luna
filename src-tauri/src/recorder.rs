@@ -34,8 +34,10 @@ struct ActiveRecording {
     capture_x: i32,
     capture_y: i32,
     display_idx: usize,
+    is_region: bool,
     mic_enabled: bool,
     system_audio_enabled: bool,
+    mic_volume: f64,
     active_elapsed_ms: u64,
     segment_started_at: Option<Instant>,
     is_paused: bool,
@@ -110,6 +112,27 @@ impl RecorderEngine {
         self.active.as_ref().map(|a| a.is_paused).unwrap_or(false)
     }
 
+    /// 檢查錄影中 FFmpeg 子行程是否異常退出；若已退出則清理並回傳錯誤訊息
+    pub fn check_child_exited(&mut self) -> Option<String> {
+        let exited_status = {
+            let active = self.active.as_mut()?;
+            if active.is_paused {
+                return None;
+            }
+            active
+                .current_child
+                .as_mut()
+                .and_then(|c| c.try_wait().ok().flatten())?
+        };
+        if let Some(active) = self.active.take() {
+            let _ = fs::remove_dir_all(&active.temp_dir);
+        }
+        Some(format!(
+            "FFmpeg 錄影行程意外中斷（exit code {:?}），請檢查螢幕錄製權限或磁碟空間",
+            exited_status.code()
+        ))
+    }
+
     /// 計算目前累計有效錄影毫秒數（不含暫停時間）
     pub fn current_elapsed_ms(&self) -> u64 {
         match &self.active {
@@ -161,6 +184,7 @@ impl RecorderEngine {
             .strip_prefix("screen:")
             .and_then(|s| s.parse::<usize>().ok())
             .unwrap_or(0);
+        let is_region = settings.capture_mode == "region" && settings.region.is_some();
 
         let first_seg = temp_dir.join("seg_000.mkv");
         let log_path = temp_dir.join("ffmpeg.log");
@@ -173,11 +197,13 @@ impl RecorderEngine {
             cap_w,
             cap_h,
             display_idx,
+            is_region,
             settings.fps,
             bitrate_kbps,
             &settings.resolution,
             settings.mic_enabled,
             settings.system_audio_enabled,
+            settings.mic_volume,
         )?;
 
         self.active = Some(ActiveRecording {
@@ -193,8 +219,10 @@ impl RecorderEngine {
             capture_x: cap_x,
             capture_y: cap_y,
             display_idx,
+            is_region,
             mic_enabled: settings.mic_enabled,
             system_audio_enabled: settings.system_audio_enabled,
+            mic_volume: settings.mic_volume,
             active_elapsed_ms: 0,
             segment_started_at: Some(Instant::now()),
             is_paused: false,
@@ -238,11 +266,13 @@ impl RecorderEngine {
                 active.width,
                 active.height,
                 active.display_idx,
+                active.is_region,
                 active.fps,
                 active.bitrate_kbps,
                 &settings.resolution,
                 active.mic_enabled,
                 active.system_audio_enabled,
+                active.mic_volume,
             )?;
             active.segments.push(next_seg);
             active.current_child = Some(child);
@@ -391,6 +421,31 @@ fn parse_avfoundation_device_line(line: &str) -> Option<(&str, &str)> {
     last_bracket
 }
 
+/// Windows 查詢第一個可用的 DirectShow 音訊擷取裝置名稱
+#[cfg(target_os = "windows")]
+fn resolve_windows_dshow_audio(ffmpeg_bin: &Path) -> Option<String> {
+    let output = Command::new(ffmpeg_bin)
+        .args(["-list_devices", "true", "-f", "dshow", "-i", "dummy"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&output.stderr);
+    for line in text.lines() {
+        if line.contains("(audio)") {
+            if let Some(start) = line.find('"') {
+                if let Some(end) = line[start + 1..].find('"') {
+                    let name = &line[start + 1..start + 1 + end];
+                    if !name.is_empty() {
+                        return Some(name.to_string());
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
 /// 啟動單一分段 FFmpeg 擷取行程（依作業系統組合最佳擷取參數）
 #[allow(clippy::too_many_arguments)]
 fn spawn_segment_ffmpeg(
@@ -402,16 +457,18 @@ fn spawn_segment_ffmpeg(
     w: u32,
     h: u32,
     display_idx: usize,
+    is_region: bool,
     fps: u32,
     bitrate_kbps: u32,
     resolution: &str,
     mic_enabled: bool,
     system_audio_enabled: bool,
+    mic_volume: f64,
 ) -> Result<(Child, Option<String>), String> {
     let want_audio = mic_enabled || system_audio_enabled;
-    let scale_filter = build_scale_filter(resolution);
+    let video_filter = build_video_filter(resolution, is_region, x, y, w, h);
 
-    // 嘗試含音訊啟動；若音訊裝置啟動失敗，自動優雅降級為純影像錄製
+    // 嘗試含音訊啟動；若音訊裝置啟動失敗，回收失敗行程並優雅降級為純影像錄製
     if want_audio {
         if let Ok(mut child) = build_os_ffmpeg_cmd(
             ffmpeg_bin,
@@ -424,8 +481,9 @@ fn spawn_segment_ffmpeg(
             display_idx,
             fps,
             bitrate_kbps,
-            &scale_filter,
+            &video_filter,
             true,
+            mic_volume,
         )
         .spawn()
         {
@@ -433,6 +491,7 @@ fn spawn_segment_ffmpeg(
             if child.try_wait().ok().flatten().is_none() {
                 return Ok((child, None));
             }
+            let _ = child.wait();
         }
     }
 
@@ -447,8 +506,9 @@ fn spawn_segment_ffmpeg(
         display_idx,
         fps,
         bitrate_kbps,
-        &scale_filter,
+        &video_filter,
         false,
+        mic_volume,
     )
     .spawn()
     .map_err(|e| format!("無法啟動 FFmpeg 錄影行程：{e}"))?;
@@ -499,8 +559,9 @@ fn build_os_ffmpeg_cmd(
     display_idx: usize,
     fps: u32,
     bitrate_kbps: u32,
-    scale_filter: &str,
+    video_filter: &str,
     with_audio: bool,
+    mic_volume: f64,
 ) -> Command {
     let mut cmd = Command::new(ffmpeg_bin);
     let stderr_stdio = fs::File::create(log_path)
@@ -512,6 +573,8 @@ fn build_os_ffmpeg_cmd(
         .stderr(stderr_stdio);
 
     cmd.args(["-y", "-loglevel", "error"]);
+
+    let mut has_audio_stream = false;
 
     #[cfg(target_os = "linux")]
     {
@@ -528,6 +591,7 @@ fn build_os_ffmpeg_cmd(
         ]);
         if with_audio {
             cmd.args(["-f", "pulse", "-i", "default"]);
+            has_audio_stream = true;
         }
         let _ = display_idx;
     }
@@ -548,7 +612,13 @@ fn build_os_ffmpeg_cmd(
             "-i",
             "desktop",
         ]);
-        let _ = (with_audio, display_idx);
+        if with_audio {
+            if let Some(audio_dev) = resolve_windows_dshow_audio(ffmpeg_bin) {
+                cmd.args(["-f", "dshow", "-i", &format!("audio={audio_dev}")]);
+                has_audio_stream = true;
+            }
+        }
+        let _ = display_idx;
     }
 
     #[cfg(target_os = "macos")]
@@ -556,6 +626,7 @@ fn build_os_ffmpeg_cmd(
         let (video_idx, audio_idx) = resolve_macos_avfoundation_devices(ffmpeg_bin, display_idx);
         let input_spec = if with_audio {
             if let Some(a_idx) = audio_idx {
+                has_audio_stream = true;
                 format!("{video_idx}:{a_idx}")
             } else {
                 format!("{video_idx}:none")
@@ -578,7 +649,7 @@ fn build_os_ffmpeg_cmd(
 
     cmd.args([
         "-vf",
-        scale_filter,
+        video_filter,
         "-c:v",
         "libx264",
         "-preset",
@@ -589,12 +660,36 @@ fn build_os_ffmpeg_cmd(
         "yuv420p",
     ]);
 
-    if with_audio {
+    if has_audio_stream {
+        let vol = mic_volume.clamp(0.0, 2.0);
+        if (vol - 1.0).abs() > 0.01 {
+            cmd.args(["-af", &format!("volume={vol:.2}")]);
+        }
         cmd.args(["-c:a", "aac", "-b:a", "192k"]);
     }
 
     cmd.arg(out_path);
     cmd
+}
+
+/// 組合解析度縮放與偶數寬高保護濾鏡（macOS 自訂區域額外加上 crop）
+fn build_video_filter(
+    resolution: &str,
+    is_region: bool,
+    x: i32,
+    y: i32,
+    w: u32,
+    h: u32,
+) -> String {
+    let scale = build_scale_filter(resolution);
+    #[cfg(target_os = "macos")]
+    if is_region {
+        let cx = x.max(0);
+        let cy = y.max(0);
+        return format!("crop={w}:{h}:{cx}:{cy},{scale}");
+    }
+    let _ = (is_region, x, y, w, h);
+    scale
 }
 
 /// 組合解析度縮放與偶數寬高保護濾鏡
@@ -663,7 +758,10 @@ fn concat_and_export_segments(
     let list_path = temp_dir.join("concat.txt");
     let mut content = String::new();
     for seg in segments {
-        let escaped = seg.to_string_lossy().replace('\'', "'\\''");
+        let escaped = seg
+            .to_string_lossy()
+            .replace('\\', "/")
+            .replace('\'', "'\\''");
         content.push_str(&format!("file '{escaped}'\n"));
     }
     fs::write(&list_path, content).map_err(|e| format!("寫入合併清單失敗：{e}"))?;
@@ -705,5 +803,22 @@ fn sanitize_prefix(prefix: &str) -> String {
         "水月留影".to_string()
     } else {
         trimmed.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{build_scale_filter, sanitize_prefix};
+
+    #[test]
+    fn sanitize_prefix_strips_illegal_chars_and_falls_back_on_empty() {
+        assert_eq!(sanitize_prefix("my:rec/01*"), "my_rec_01_");
+        assert_eq!(sanitize_prefix("   "), "水月留影");
+    }
+
+    #[test]
+    fn build_scale_filter_preserves_even_dimensions() {
+        assert!(build_scale_filter("1080p").contains("min(1080,ih)"));
+        assert!(build_scale_filter("source").contains("trunc(iw/2)*2"));
     }
 }

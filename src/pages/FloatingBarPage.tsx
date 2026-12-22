@@ -142,12 +142,13 @@ export const FloatingBarPage: React.FC = () => {
         {settings && (
           <button
             type="button"
+            aria-pressed={settings.cameraEnabled}
             onClick={() =>
               appBridge.updateSettings({ cameraEnabled: !settings.cameraEnabled })
             }
             aria-label={settings.cameraEnabled ? '隱藏鏡頭泡泡' : '顯示鏡頭泡泡'}
             title={settings.cameraEnabled ? '隱藏鏡頭泡泡' : '顯示鏡頭泡泡'}
-            className={`p-1.5 rounded-full cursor-pointer transition-colors ${
+            className={`p-1.5 rounded-full cursor-pointer transition-colors duration-150 ${
               settings.cameraEnabled
                 ? 'bg-primary/20 text-primary hover:bg-primary/30'
                 : 'text-fg-muted hover:bg-surface-muted hover:text-fg'
